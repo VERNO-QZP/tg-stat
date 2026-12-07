@@ -330,7 +330,9 @@ footer .wrap{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}
 </footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script type="text/plain" id="worker-src">
+<script>
+/* The stats engine. Runs inside a Web Worker; falls back to the page thread if workers are unavailable (e.g. some browsers on file://). */
+function workerMain(self){
 "use strict";
 let RAW = null, CH = null;
 const post = m => self.postMessage(m);
@@ -600,6 +602,7 @@ function chatDetail(id){
     lastFew
   };
 }
+}
 </script>
 
 <script>
@@ -623,7 +626,14 @@ function dur(s){
 }
 function plural(n, a, b, c){ n = Math.abs(n) % 100; const n1 = n % 10; if (n > 10 && n < 20) return c; if (n1 > 1 && n1 < 5) return b; if (n1 === 1) return a; return c; }
 
-const workerUrl = URL.createObjectURL(new Blob([$("#worker-src").textContent], {type: "text/javascript"}));
+const workerUrl = URL.createObjectURL(new Blob(["(" + workerMain.toString() + ")(self);"], {type: "text/javascript"}));
+function localWorker(){
+  const inner = {}, lw = {onmessage: null, terminate(){}, postMessage(d){ setTimeout(() => inner.onmessage({data: d}), 0); }};
+  inner.postMessage = m => setTimeout(() => lw.onmessage && lw.onmessage({data: m}), 0);
+  workerMain(inner);
+  return lw;
+}
+let lastFile = null, gotMsg = false;
 let W = null, S = null, groups = false, showAll = false, myName = null, curChat = null;
 
 function view(v){ for (const id of ["v-intro", "v-load", "v-res"]) $("#" + id).hidden = id !== v; window.scrollTo(0, 0); }
@@ -637,9 +647,13 @@ function start(file){
   if (!/\.json(\.gz)?$/i.test(file.name)) return fail("Это не тот файл. Нужен result.json; если в папке экспорта только export_results.html, экспорт был в формате HTML.");
   $("#err").hidden = true;
   if (W) W.terminate();
-  W = new Worker(workerUrl);
-  W.onmessage = onW;
-  W.onerror = e => fail("Браузеру не хватило памяти или файл повреждён. Попробуй экспорт без групп и каналов.");
+  lastFile = file; gotMsg = false;
+  try { W = new Worker(workerUrl); } catch (_) { W = localWorker(); }
+  W.onmessage = e => { gotMsg = true; onW(e); };
+  W.onerror = e => {
+    if (!gotMsg) { W = localWorker(); W.onmessage = ev => { gotMsg = true; onW(ev); }; W.postMessage({cmd: "load", file: lastFile}); }
+    else fail("Браузеру не хватило памяти или файл повреждён. Попробуй экспорт без групп и каналов.");
+  };
   view("v-load"); $("#who").hidden = true; $("#load-bar").hidden = false;
   W.postMessage({cmd: "load", file});
 }
