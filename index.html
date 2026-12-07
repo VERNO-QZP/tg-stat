@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Telegram в цифрах: статистика своих переписок</title>
+<meta name="description" content="Сколько сообщений ты отправил, с кем переписываешься больше всего, когда пишешь и как быстро отвечаешь. Считается прямо в браузере из экспорта Telegram Desktop, файл никуда не отправляется.">
+<meta name="theme-color" content="#F4F1EA">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23161513'/%3E%3Crect x='7' y='17' width='4' height='8' fill='%23F4F1EA'/%3E%3Crect x='14' y='11' width='4' height='14' fill='%23F4F1EA'/%3E%3Crect x='21' y='6' width='4' height='19' fill='%23D9481C'/%3E%3C/svg%3E">
+<style>
+:root{
+  --paper:#F4F1EA; --paper-2:#EBE6DB; --ink:#161513; --muted:#6B665D; --line:#D6CFC0;
+  --acc:#C8401A; --acc-soft:#E9B9A6; --ink-soft:#A49C8C;
+  --ease:cubic-bezier(0.32,0.72,0,1);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+button,select,label,tr{touch-action:manipulation}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:"Manrope","Geist",system-ui,"Segoe UI",sans-serif;font-size:16px;line-height:24px;font-variant-numeric:tabular-nums}
+h1,h2,h3{text-wrap:balance;margin:0;font-weight:700}
+p{text-wrap:pretty;margin:0}
+a{color:inherit}
+button,input,select{font:inherit;color:inherit}
+.skip{position:absolute;left:16px;top:-48px;background:var(--ink);color:var(--paper);padding:8px 12px;border-radius:4px;z-index:10}
+.skip:focus{top:16px}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+main{overflow-x:clip}
+.wrap{max-width:1120px;margin:0 auto;padding:0 32px}
+header.top{border-bottom:1px solid var(--line)}
+header.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;height:64px}
+.mark{font-weight:700;font-size:18px;line-height:28px;letter-spacing:-0.01em}
+.mark b{color:var(--acc);font-weight:700}
+.offline{font-size:14px;line-height:20px;color:var(--muted);display:flex;align-items:center;gap:8px}
+.dot{width:8px;height:8px;border-radius:50%;background:#2F8F4E;flex:none}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--ink);background:var(--ink);color:var(--paper);padding:8px 12px;border-radius:4px;font-weight:600;font-size:16px;line-height:24px;cursor:pointer;transition:transform .5s var(--ease),background-color .5s var(--ease),color .5s var(--ease)}
+.btn:hover{background:#2B2925}
+.btn:active{transform:translateY(1px)}
+.btn.ghost{background:transparent;color:var(--ink)}
+.btn.ghost:hover{background:var(--paper-2)}
+.btn.sm{font-size:14px;line-height:20px;padding:4px 12px}
+
+/* intro */
+.intro{display:grid;grid-template-columns:1.15fr 1fr;gap:64px;padding:80px 0 96px}
+.intro h1{font-size:60px;line-height:1;letter-spacing:-0.03em;max-width:680px}
+.intro .lead{font-size:18px;line-height:28px;color:var(--muted);max-width:680px;margin-top:24px}
+.drop{margin-top:40px;border:1px solid var(--ink);border-radius:4px;padding:32px;display:flex;flex-direction:column;align-items:flex-start;gap:16px;background:var(--paper);transition:background-color .5s var(--ease),border-color .5s var(--ease)}
+.drop.over{background:var(--paper-2);border-color:var(--acc)}
+.drop p{font-size:14px;line-height:20px;color:var(--muted)}
+.drop strong{font-size:20px;line-height:28px;font-weight:600}
+.err{color:var(--acc);font-size:14px;line-height:20px;font-weight:600}
+.howto h2{font-size:14px;line-height:20px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600;margin-bottom:16px}
+.howto ol{list-style:none;margin:0;padding:0;counter-reset:s}
+.howto li{counter-increment:s;display:grid;grid-template-columns:32px 1fr;gap:12px;padding:16px 0;border-top:1px solid var(--line)}
+.howto li:last-child{border-bottom:1px solid var(--line)}
+.howto li::before{content:counter(s);font-weight:700;color:var(--acc)}
+.howto kbd{font-family:inherit;font-weight:600;background:var(--paper-2);padding:0 4px;border-radius:2px}
+.howto .note{margin-top:24px;font-size:14px;line-height:20px;color:var(--muted)}
+
+/* loading */
+.loading{padding:96px 0;min-height:60vh}
+.loading h2{font-size:36px;line-height:40px;letter-spacing:-0.02em}
+.loading p{color:var(--muted);margin-top:12px}
+.bar{height:4px;background:var(--line);margin-top:32px;max-width:480px;overflow:hidden;border-radius:2px}
+.bar i{display:block;height:100%;width:30%;background:var(--ink);animation:slide 1.4s var(--ease) infinite}
+@keyframes slide{0%{transform:translateX(-100%)}100%{transform:translateX(340%)}}
+.who{margin-top:32px;max-width:560px}
+.who ul{list-style:none;margin:16px 0 0;padding:0}
+.who li{border-top:1px solid var(--line)}
+.who li:last-child{border-bottom:1px solid var(--line)}
+.who button{width:100%;text-align:left;background:none;border:0;padding:12px 0;display:flex;justify-content:space-between;cursor:pointer;transition:color .4s var(--ease)}
+.who button:hover{color:var(--acc)}
+
+/* results */
+.res-head{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap;padding:48px 0 32px}
+.res-head h1{font-size:48px;line-height:1;letter-spacing:-0.03em}
+.res-head .meta{color:var(--muted);margin-top:12px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.check{display:inline-flex;align-items:center;gap:8px;font-size:14px;line-height:20px;cursor:pointer;margin-right:8px}
+.check input{width:16px;height:16px;accent-color:var(--ink);margin:0}
+
+.big{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--ink);border-bottom:1px solid var(--line)}
+.big div{padding:24px 24px 24px 0}
+.big div + div{padding-left:24px;box-shadow:inset 1px 0 0 var(--line)}
+.big dt{font-size:14px;line-height:20px;color:var(--muted)}
+.big dd{margin:8px 0 0;font-size:48px;line-height:1;font-weight:700;letter-spacing:-0.03em}
+.big small{display:block;font-size:14px;line-height:20px;color:var(--muted);margin-top:8px;font-weight:400;letter-spacing:0}
+
+section.blk{padding:80px 0 0}
+.blk > h2{font-size:30px;line-height:36px;letter-spacing:-0.02em;max-width:680px}
+.blk .sub{color:var(--muted);margin-top:8px;max-width:680px}
+
+.split{display:grid;grid-template-columns:2fr 1fr;gap:48px;margin-top:32px;align-items:end}
+.hours{display:flex;align-items:flex-end;gap:4px;height:200px;border-bottom:1px solid var(--ink)}
+.hours .c{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;position:relative}
+.hours .c i{display:block;background:var(--ink-soft);border-radius:2px 2px 0 0;transform-origin:bottom;transform:scaleY(0);transition:transform .9s var(--ease),background-color .3s}
+.shown .hours .c i{transform:scaleY(1)}
+.hours .c.pk i{background:var(--acc)}
+.hours .c:hover i{background:var(--ink)}
+.hours .c span{position:absolute;bottom:calc(100% + 4px);left:50%;transform:translateX(-50%);font-size:12px;line-height:16px;white-space:nowrap;background:var(--ink);color:var(--paper);padding:2px 4px;border-radius:2px;opacity:0;pointer-events:none;transition:opacity .2s}
+.hours .c:hover span{opacity:1}
+.c.l span{left:0!important;transform:none!important}
+.c.r span{left:auto!important;right:0;transform:none!important}
+.hlab{display:flex;justify-content:space-between;font-size:12px;line-height:16px;color:var(--muted);margin-top:8px}
+.facts{list-style:none;margin:0;padding:0}
+.facts li{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid var(--line)}
+.facts li:last-child{border-bottom:1px solid var(--line)}
+.facts li span:first-child{color:var(--muted)}
+.facts li span:last-child{font-weight:600;text-align:right}
+
+.hrows{margin-top:32px;display:grid;gap:8px}
+.hrow{display:grid;grid-template-columns:120px 1fr 96px;gap:16px;align-items:center}
+.hrow .t{height:24px;background:var(--paper-2);border-radius:2px;overflow:hidden}
+.hrow .t i{display:block;height:100%;background:var(--ink);transform-origin:left;transform:scaleX(0);transition:transform .9s var(--ease)}
+.shown .hrow .t i{transform:scaleX(1)}
+.hrow .t i.a{background:var(--acc)}
+.hrow .n{text-align:right;font-weight:600}
+.twocol{display:grid;grid-template-columns:1fr 1fr;gap:64px;margin-top:32px}
+.twocol h3{font-size:18px;line-height:28px;margin-bottom:8px}
+.twocol .hrows{margin-top:0}
+
+table{width:100%;border-collapse:collapse;margin-top:32px;font-size:14px;line-height:20px}
+th{font-weight:600;text-align:right;color:var(--muted);padding:8px 8px;border-bottom:1px solid var(--ink);vertical-align:bottom}
+td{text-align:right;padding:12px 8px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+th:last-child,td:last-child{padding-right:0}
+tbody tr{cursor:pointer;transition:background-color .3s var(--ease)}
+tbody tr:hover{background:var(--paper-2)}
+td.name{font-weight:600;font-size:16px;line-height:24px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rowbtn{all:unset;cursor:pointer;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rowbtn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+td .share{display:inline-block;width:48px;height:4px;background:var(--line);vertical-align:middle;margin-left:8px;border-radius:2px;overflow:hidden}
+td .share i{display:block;height:100%;background:var(--ink)}
+.more{margin-top:16px}
+
+.words{margin-top:32px;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;max-width:960px}
+.words span{font-weight:600;line-height:1.1}
+.words span sup{font-size:12px;line-height:16px;color:var(--muted);font-weight:400;margin-left:2px}
+.wordfacts{display:grid;grid-template-columns:repeat(3,1fr);gap:48px;margin-top:48px}
+.wordfacts h3{font-size:14px;line-height:20px;color:var(--muted);font-weight:600}
+.wordfacts .v{font-size:36px;line-height:40px;font-weight:700;letter-spacing:-0.02em;margin-top:8px}
+.wordfacts p{font-size:14px;line-height:20px;color:var(--muted);margin-top:8px}
+
+.picker{display:flex;gap:12px;align-items:center;margin-top:24px;flex-wrap:wrap}
+.picker select{border:1px solid var(--ink);background:var(--paper);border-radius:4px;padding:8px 12px;min-width:280px;max-width:100%;cursor:pointer}
+.cmp{margin-top:32px}
+.cmp td:nth-child(2){color:var(--muted)}
+.cmp td:nth-child(3){font-weight:600}
+.cmp tbody tr{cursor:default}
+.cmp tr.grp td{padding-top:24px;font-weight:600;color:var(--ink);font-size:16px;line-height:24px;border-bottom:1px solid var(--ink);text-align:left}
+.cmp tbody tr:hover{background:none}
+.diff{color:var(--acc)}
+.weeks{margin-top:32px;display:flex;align-items:flex-end;gap:2px;height:180px;border-bottom:1px solid var(--ink)}
+.weeks .c{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;position:relative;min-width:0}
+.weeks .c i{display:block;background:var(--ink)}
+.weeks .c i.h{background:var(--acc-soft)}
+.weeks .c span{position:absolute;bottom:calc(100% + 4px);left:50%;transform:translateX(-50%);font-size:12px;line-height:16px;white-space:nowrap;background:var(--ink);color:var(--paper);padding:2px 4px;border-radius:2px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:2}
+.weeks .c:hover span{opacity:1}
+.legend{display:flex;gap:24px;font-size:14px;line-height:20px;color:var(--muted);margin-top:12px;flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:12px;vertical-align:-1px;margin-right:8px;border-radius:2px}
+.periods{margin-top:24px}
+.periods td{cursor:default}
+
+footer{margin-top:96px;border-top:1px solid var(--line);padding:32px 0 48px;color:var(--muted);font-size:14px;line-height:20px}
+footer .wrap{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}
+
+.reveal{opacity:0;transform:translateY(24px);transition:opacity .8s var(--ease),transform .8s var(--ease)}
+.reveal.shown{opacity:1;transform:none}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);background:var(--ink);color:var(--paper);padding:8px 16px;border-radius:4px;font-size:14px;line-height:20px;opacity:0;transition:opacity .4s var(--ease),transform .4s var(--ease);pointer-events:none}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+@media (max-width:1000px){
+  .intro{grid-template-columns:1fr;gap:48px;padding:48px 0 64px}
+  .split,.twocol{grid-template-columns:1fr;gap:32px}
+}
+@media (max-width:760px){
+  .wrap{padding:0 16px}
+  .intro h1{font-size:36px;line-height:40px}
+  .intro .lead{font-size:16px;line-height:24px}
+  .drop{padding:24px}
+  .res-head h1{font-size:36px;line-height:40px}
+  .big{grid-template-columns:1fr 1fr}
+  .big div,.big div + div{padding:16px 12px 16px 0;box-shadow:none}
+  .big div:nth-child(even){padding-left:12px;box-shadow:inset 1px 0 0 var(--line)}
+  .big div:nth-child(n+3){border-top:1px solid var(--line)}
+  .big dd{font-size:30px;line-height:36px}
+  section.blk{padding-top:64px}
+  .blk > h2{font-size:24px;line-height:32px}
+  .hours{height:140px;gap:2px}
+  .hrow{grid-template-columns:72px 1fr 72px;gap:8px}
+  .hide-sm{display:none}
+  td.name{max-width:140px}
+  .wordfacts{grid-template-columns:1fr;gap:24px}
+  .picker select{min-width:0;width:100%}
+  .offline span.long{display:none}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">К содержимому</a>
+<header class="top">
+  <div class="wrap">
+    <div class="mark">telegram <b>в цифрах</b></div>
+    <div class="offline"><i class="dot" aria-hidden="true"></i><span>Работает офлайн<span class="long">: файл не покидает браузер</span></span></div>
+  </div>
+</header>
+
+<main id="main">
+  <!-- empty state -->
+  <div class="wrap" id="v-intro">
+    <div class="intro">
+      <div>
+        <h1>Сколько ты на&nbsp;самом деле переписываешься</h1>
+        <p class="lead">Сколько сообщений отправил, с&nbsp;кем пишешь чаще всего, во&nbsp;сколько, кто первым начинает разговор и&nbsp;кто дольше отвечает. Всё считается здесь, в&nbsp;твоём браузере. Странице запрещено делать сетевые запросы, поэтому переписка никуда не&nbsp;уходит.</p>
+        <div class="drop" id="drop">
+          <strong>Перетащи сюда result.json</strong>
+          <button class="btn" id="pick" type="button">Выбрать файл экспорта</button>
+          <input type="file" id="file" accept=".json,.gz,application/json,application/gzip" hidden>
+          <p>Файл из экспорта Telegram Desktop в&nbsp;формате JSON. Подойдёт и&nbsp;экспорт одного чата.</p>
+          <p class="err" id="err" role="alert" hidden></p>
+        </div>
+      </div>
+      <div class="howto">
+        <h2>Как получить файл</h2>
+        <ol>
+          <li><span>Открой <kbd>Telegram Desktop</kbd> на&nbsp;компьютере. В&nbsp;телефоне и&nbsp;веб‑версии экспорта нет.</span></li>
+          <li><span><kbd>Настройки</kbd> → <kbd>Продвинутые настройки</kbd> → <kbd>Экспорт данных из Telegram</kbd>.</span></li>
+          <li><span>Отметь <kbd>Личные чаты</kbd>. Группы и&nbsp;ботов по желанию. Фото, видео и&nbsp;файлы сними: они не&nbsp;нужны, без них экспорт в&nbsp;разы быстрее.</span></li>
+          <li><span>Внизу выбери формат <kbd>Машиночитаемый JSON</kbd> и&nbsp;нажми <kbd>Экспортировать</kbd>.</span></li>
+          <li><span>В&nbsp;папке экспорта лежит <kbd>result.json</kbd>. Его и&nbsp;перетащи на&nbsp;эту страницу.</span></li>
+        </ol>
+        <p class="note">Telegram может попросить подтвердить экспорт с&nbsp;телефона, а&nbsp;на&nbsp;новом устройстве иногда разрешает его только через сутки. Это защита аккаунта, а&nbsp;не&nbsp;ошибка.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- loading -->
+  <div class="wrap loading" id="v-load" hidden>
+    <h2 id="load-title">Читаю файл…</h2>
+    <p id="load-text">Большой экспорт обрабатывается до&nbsp;минуты.</p>
+    <div class="bar" id="load-bar"><i></i></div>
+    <div class="who" id="who" hidden>
+      <p>В&nbsp;файле один чат, и&nbsp;Telegram не&nbsp;пишет, какой из&nbsp;участников ты. Выбери себя:</p>
+      <ul id="who-list"></ul>
+    </div>
+  </div>
+
+  <!-- results -->
+  <div class="wrap" id="v-res" hidden>
+    <div class="res-head">
+      <div>
+        <h1 id="r-title"></h1>
+        <p class="meta" id="r-meta"></p>
+      </div>
+      <div class="actions">
+        <label class="check" id="grp-wrap"><input type="checkbox" id="grp"> Учитывать группы и&nbsp;ботов</label>
+        <button class="btn ghost sm" id="copy" type="button">Скопировать итог</button>
+        <button class="btn ghost sm" id="again" type="button">Другой файл</button>
+      </div>
+    </div>
+
+    <dl class="big reveal" id="r-big"></dl>
+
+    <section class="blk reveal" aria-labelledby="h-time">
+      <h2 id="h-time"></h2>
+      <div class="split">
+        <div>
+          <div class="hours" id="r-hours" role="img"></div>
+          <div class="hlab"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
+        </div>
+        <ul class="facts" id="r-timefacts"></ul>
+      </div>
+      <div class="twocol">
+        <div><h3>По дням недели</h3><div class="hrows" id="r-wd"></div></div>
+        <div><h3>По годам</h3><div class="hrows" id="r-years"></div></div>
+      </div>
+    </section>
+
+    <section class="blk reveal" aria-labelledby="h-chats" id="s-chats">
+      <h2 id="h-chats">С&nbsp;кем ты переписываешься</h2>
+      <p class="sub">Разговор считается новым после паузы больше 6&nbsp;часов. Время ответа медианное. Нажми на&nbsp;строку, чтобы разобрать переписку подробно.</p>
+      <table>
+        <thead><tr>
+          <th scope="col">Чат</th><th scope="col">Сообщений</th><th scope="col">Твоя доля</th>
+          <th scope="col">Начинаешь ты</th><th scope="col" class="hide-sm">Последнее слово твоё</th>
+          <th scope="col" class="hide-sm">Твой ответ</th><th scope="col" class="hide-sm">Их ответ</th><th scope="col" class="hide-sm">С&nbsp;какого времени</th>
+        </tr></thead>
+        <tbody id="r-chats"></tbody>
+      </table>
+      <button class="btn ghost sm more" id="more" type="button" hidden>Показать все</button>
+    </section>
+
+    <section class="blk reveal" aria-labelledby="h-what">
+      <h2 id="h-what">Что ты отправляешь</h2>
+      <div class="split">
+        <div class="hrows" id="r-media" style="margin-top:0"></div>
+        <ul class="facts" id="r-textfacts"></ul>
+      </div>
+    </section>
+
+    <section class="blk reveal" aria-labelledby="h-words">
+      <h2 id="h-words">Твой словарь</h2>
+      <p class="sub" id="r-wsub"></p>
+      <div class="words" id="r-words"></div>
+      <div class="wordfacts" id="r-wf"></div>
+    </section>
+
+    <section class="blk reveal" aria-labelledby="h-one" id="s-one">
+      <h2 id="h-one">Одна переписка под&nbsp;лупой</h2>
+      <p class="sub">Сравнение с&nbsp;твоими остальными активными личками и&nbsp;то, как переписка менялась со&nbsp;временем.</p>
+      <div class="picker">
+        <label for="chatsel" class="sr">Чат</label>
+        <select id="chatsel"></select>
+      </div>
+      <div id="r-one"></div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Данные живут только в&nbsp;этой вкладке. Закрыл её, и&nbsp;всё стёрлось.</span>
+    <span>Страница работает без интернета, её можно сохранить и&nbsp;открыть файлом.</span>
+  </div>
+</footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script type="text/plain" id="worker-src">
+"use strict";
+let RAW = null, CH = null;
+const post = m => self.postMessage(m);
+const flat = t => typeof t === "string" ? t : Array.isArray(t) ? t.map(p => typeof p === "string" ? p : (p && p.text) || "").join("") : "";
+function kindOf(t){
+  if (t === "personal_chat") return "private";
+  if (t === "bot_chat") return "bot";
+  if (t === "saved_messages") return "saved";
+  if (/channel/.test(t || "")) return "channel";
+  if (/group/.test(t || "")) return "group";
+  return "other";
+}
+const tsOf = m => m.date_unixtime ? +m.date_unixtime : Math.floor(Date.parse(m.date) / 1000);
+
+self.onmessage = async (e) => {
+  const d = e.data;
+  try {
+    if (d.cmd === "load") {
+      post({cmd: "progress", title: "Читаю файл…", text: (d.file.size / 1048576).toFixed(1).replace(".", ",") + " МБ"});
+      const raw = /\.gz$/i.test(d.file.name)
+        ? await new Response(d.file.stream().pipeThrough(new DecompressionStream("gzip"))).text()
+        : await d.file.text();
+      post({cmd: "progress", title: "Разбираю переписки…", text: "Это самый долгий шаг для большого экспорта."});
+      let j;
+      try { j = JSON.parse(raw); } catch (_) { return post({cmd: "error", text: "Это не JSON. Нужен result.json из экспорта в формате «Машиночитаемый JSON», а не HTML."}); }
+      let list, me = null, myName = null;
+      if (j && j.chats && Array.isArray(j.chats.list)) {
+        list = j.chats.list;
+        const pi = j.personal_information;
+        if (pi && pi.user_id) { me = "user" + pi.user_id; myName = [pi.first_name, pi.last_name].filter(Boolean).join(" "); }
+      } else if (j && Array.isArray(j.messages)) {
+        list = [j];
+      } else {
+        return post({cmd: "error", text: "В файле нет переписок. Проверь, что при экспорте были отмечены личные чаты."});
+      }
+      RAW = list;
+      if (!me) {
+        const c = new Map();
+        for (const ch of list) for (const m of ch.messages || []) if (m.type === "message" && m.from_id) {
+          if (!c.has(m.from_id)) c.set(m.from_id, {id: m.from_id, name: m.from || m.from_id, n: 0});
+          c.get(m.from_id).n++;
+        }
+        const s = [...c.values()].sort((a, b) => b.n - a.n).slice(0, 12);
+        if (!s.length) return post({cmd: "error", text: "В файле нет ни одного сообщения."});
+        return post({cmd: "askme", senders: s});
+      }
+      build(me, myName);
+    } else if (d.cmd === "me") {
+      build(d.me, d.name);
+    } else if (d.cmd === "stats") {
+      post({cmd: "stats", s: stats(d.groups)});
+    } else if (d.cmd === "chat") {
+      post({cmd: "chat", c: chatDetail(d.id)});
+    }
+  } catch (err) {
+    post({cmd: "error", text: "Не получилось обработать файл: " + (err && err.message || err)});
+  }
+};
+
+function build(me, myName){
+  CH = [];
+  let total = 0;
+  for (const ch of RAW) {
+    const kind = kindOf(ch.type);
+    if (kind === "saved" || kind === "channel" || kind === "other") continue;
+    const all = kind === "private";
+    const msgs = [];
+    for (const m of ch.messages || []) {
+      if (m.type !== "message") continue;
+      const o = m.from_id === me;
+      if (!all && !o) continue;
+      const md = m.media_type || null;
+      msgs.push({
+        t: tsOf(m), o, x: flat(m.text), fw: !!m.forwarded_from,
+        ph: !!m.photo, st: md === "sticker", vo: md === "voice_message", vn: md === "video_message",
+        gif: md === "animation", vid: md === "video_file", fl: md === "audio_file" || (!!m.file && !md)
+      });
+    }
+    if (!msgs.length) continue;
+    msgs.sort((a, b) => a.t - b.t);
+    total += msgs.length;
+    CH.push({id: String(ch.id), name: ch.name || "Удалённый аккаунт", kind, msgs});
+  }
+  RAW = null;
+  if (!CH.some(c => c.msgs.some(m => m.o))) return post({cmd: "error", text: "Не нашёл ни одного твоего сообщения. Возможно, в экспорт не попали личные чаты."});
+  post({cmd: "loaded", name: myName, total, hasGroups: CH.some(c => c.kind !== "private")});
+}
+
+/* helpers */
+const median = a => { if (!a.length) return null; const s = Float64Array.from(a).sort(); const k = s.length >> 1; return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; };
+const dkey = t => { const x = new Date(t * 1000); return x.getFullYear() * 10000 + (x.getMonth() + 1) * 100 + x.getDate(); };
+const dnum = k => Date.UTC(Math.floor(k / 10000), Math.floor(k / 100) % 100 - 1, k % 100) / 864e5;
+const GAP = 6 * 3600;
+const STOP = new Set("и в не на я что а с то это ты у как по но да ну так же из за он мне там все всё вот от к о мы бы до если уже его меня ещё еще или тебя они она есть только было для тут где когда себя чем ли нет мой во со их её ее него них может был была будет http https www com ru".split(" "));
+const MAT = /(?:^|[^а-яё])(бля\S*|ебат\S*|еба\S*|ёба\S*|пизд\S*|нахуй|нахер|ху[йеяию]\S*|сук[аи]\S*|ебан\S*|заеб\S*|заёб\S*|охуе\S*|оху[ея]\S*)/g;
+const LAUGH = /(ах|ха){2,}|пхх|хаха|ахах|lol|лол/;
+const EMO = /\p{Extended_Pictographic}/gu;
+
+function chatMetrics(c){
+  const ms = c.msgs; let mine = 0, starts = 0, convs = 0, ends = 0, prev = null;
+  const my = [], th = [];
+  for (const m of ms) {
+    if (m.o) mine++;
+    if (!prev || m.t - prev.t > GAP) { convs++; if (m.o) starts++; if (prev && prev.o) ends++; }
+    else if (m.o !== prev.o) (m.o ? my : th).push(m.t - prev.t);
+    prev = m;
+  }
+  if (prev && prev.o) ends++;
+  return {id: c.id, name: c.name, total: ms.length, mine, starts, convs, ends,
+          myRep: median(my), thRep: median(th), first: ms[0].t, last: ms[ms.length - 1].t};
+}
+
+function stats(groups){
+  const chats = CH.filter(c => c.kind === "private" || (groups && c.kind !== "private"));
+  const priv = chats.filter(c => c.kind === "private");
+  const mine = []; let recv = 0;
+  for (const c of chats) for (const m of c.msgs) { if (m.o) mine.push(m); else if (c.kind === "private") recv++; }
+  if (!mine.length) return {empty: true};
+  mine.sort((a, b) => a.t - b.t);
+  const days = new Map(), hours = new Array(24).fill(0), wd = new Array(7).fill(0), years = new Map();
+  for (const m of mine) {
+    const x = new Date(m.t * 1000), k = dkey(m.t);
+    days.set(k, (days.get(k) || 0) + 1);
+    hours[x.getHours()]++; wd[(x.getDay() + 6) % 7]++;
+    years.set(x.getFullYear(), (years.get(x.getFullYear()) || 0) + 1);
+  }
+  let bestDay = null, bestN = 0;
+  for (const [k, n] of days) if (n > bestN) { bestN = n; bestDay = k; }
+  const dl = [...days.keys()].sort((a, b) => a - b).map(dnum);
+  let best = 1, cur = 1, bs = dl[0], be = dl[0], s0 = dl[0];
+  for (let i = 1; i < dl.length; i++) {
+    if (dl[i] - dl[i - 1] === 1) { cur++; if (cur > best) { best = cur; bs = s0; be = dl[i]; } }
+    else { cur = 1; s0 = dl[i]; }
+  }
+  const today = dnum(dkey(Date.now() / 1000));
+  const live = today - dl[dl.length - 1] <= 1 ? cur : 0;
+
+  const rows = priv.map(chatMetrics).sort((a, b) => b.total - a.total);
+
+  const texts = []; let longest = null;
+  const cnt = {ph: 0, vn: 0, st: 0, gif: 0, vo: 0, vid: 0, fl: 0, fw: 0, tx: 0};
+  for (const m of mine) {
+    for (const k of ["ph", "vn", "st", "gif", "vo", "vid", "fl", "fw"]) if (m[k]) cnt[k]++;
+    if (m.x && !m.fw) { texts.push(m.x); }
+    if (m.x && !m.ph && !m.st && !m.vn && !m.vo && !m.gif && !m.vid && !m.fl && !m.fw) cnt.tx++;
+  }
+  for (const c of chats) for (const m of c.msgs) if (m.o && m.x && !m.fw && (!longest || m.x.length > longest.len)) longest = {len: m.x.length, chat: c.name, t: m.t};
+  const lens = texts.map(x => x.length);
+  const wc = new Map(), mats = new Map(), emo = new Map();
+  let words = 0, laugh = 0, q = 0, matMsgs = 0, alo = 0;
+  for (const x of texts) {
+    const lx = x.toLowerCase();
+    const ws = lx.replace(/https?:\/\/\S+|www\.\S+|\S+\.(?:com|ru|org|net|me|io|gg|app)\S*|@\w+/g, " ").match(/[а-яёa-z]+/g);
+    if (ws) for (const w of ws) { words++; if (w.length > 1 && !STOP.has(w)) wc.set(w, (wc.get(w) || 0) + 1); }
+    if (LAUGH.test(lx)) laugh++;
+    const tr = lx.trim();
+    if (tr === "?" || tr === "??" || tr === "???") q++;
+    if (tr === "ало" || tr === "алло" || tr === "але" || tr === "алё") alo++;
+    MAT.lastIndex = 0; let mm, had = false;
+    while ((mm = MAT.exec(lx))) { had = true; const w = mm[1].replace(/[^а-яё]/g, ""); mats.set(w, (mats.get(w) || 0) + 1); }
+    if (had) matMsgs++;
+    const em = x.match(EMO); if (em) for (const e of em) emo.set(e, (emo.get(e) || 0) + 1);
+  }
+  const top = (m, n) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n);
+  const peakHour = hours.indexOf(Math.max(...hours));
+  return {
+    sent: mine.length, recv, privCount: priv.length, chatCount: chats.length,
+    first: mine[0].t, last: mine[mine.length - 1].t,
+    activeDays: days.size, perDay: mine.length / days.size,
+    bestDay, bestN, streak: best, streakFrom: bs, streakTo: be, live,
+    hours, peakHour, night: hours.slice(0, 6).reduce((a, b) => a + b, 0) / mine.length,
+    wd, years: [...years].sort((a, b) => a[0] - b[0]),
+    rows,
+    cnt, lenMed: median(lens), lenAvg: lens.length ? lens.reduce((a, b) => a + b, 0) / lens.length : 0,
+    longest, words, uniq: wc.size, topWords: top(wc, 40),
+    mat: [...mats.values()].reduce((a, b) => a + b, 0), matMsgs, topMat: top(mats, 6),
+    laugh, q, alo, texts: texts.length, topEmo: top(emo, 8)
+  };
+}
+
+function metrics(chats){
+  const my = [], th = [], convLen = [], burstMe = [], burstTh = [];
+  const mine = [], theirs = []; const days = new Set();
+  let starts = 0, convs = 0, ends = 0;
+  for (const c of chats) {
+    let prev = null, b = 0, conv = 0;
+    for (const m of c.msgs) {
+      (m.o ? mine : theirs).push(m); days.add(c.id + ":" + dkey(m.t));
+      const nw = !prev || m.t - prev.t > GAP;
+      if (nw) { convs++; if (m.o) starts++; if (prev) { if (prev.o) ends++; convLen.push(conv); } conv = 0; }
+      conv++;
+      if (prev && !nw && m.o !== prev.o) (m.o ? my : th).push(m.t - prev.t);
+      if (prev && (nw || m.o !== prev.o)) { (prev.o ? burstMe : burstTh).push(b); b = 0; }
+      b++; prev = m;
+    }
+    if (prev) { if (prev.o) ends++; convLen.push(conv); (prev.o ? burstMe : burstTh).push(b); }
+  }
+  const tot = mine.length + theirs.length;
+  const pct = (a, n) => n ? a / n : null;
+  const side = ms => {
+    const t = ms.filter(m => m.x && !m.fw).map(m => m.x.toLowerCase());
+    const L = t.map(x => x.length);
+    let matC = 0; for (const x of t) { MAT.lastIndex = 0; if (MAT.test(x)) matC++; }
+    return {
+      len: median(L), q: pct(t.filter(x => x.includes("?")).length, t.length),
+      laugh: pct(t.filter(x => LAUGH.test(x)).length, t.length),
+      mat: pct(matC, t.length),
+      emo: pct(t.filter(x => /\p{Extended_Pictographic}/u.test(x)).length, t.length),
+      night: pct(ms.filter(m => new Date(m.t * 1000).getHours() < 6).length, ms.length),
+      media: pct(ms.filter(m => m.ph || m.vn || m.st || m.vo || m.gif || m.vid).length, ms.length)
+    };
+  };
+  const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+  return {
+    perDay: tot / days.size, share: pct(mine.length, tot), starts: pct(starts, convs), ends: pct(ends, convs),
+    convLen: median(convLen), myRep: median(my), thRep: median(th),
+    my1: pct(my.filter(x => x <= 60).length, my.length), th1: pct(th.filter(x => x <= 60).length, th.length),
+    myH: pct(my.filter(x => x > 3600).length, my.length), thH: pct(th.filter(x => x > 3600).length, th.length),
+    burstMe: avg(burstMe), burstTh: avg(burstTh), me: side(mine), them: side(theirs), total: tot
+  };
+}
+
+function chatDetail(id){
+  const c = CH.find(x => x.id === id);
+  if (!c) return null;
+  const others = CH.filter(x => x.kind === "private" && x.id !== id && x.msgs.some(m => m.o) && x.msgs.some(m => !m.o));
+  let base = others.filter(x => x.msgs.length >= 300);
+  if (base.length < 3) base = others.filter(x => x.msgs.length >= 50);
+  const all = c.msgs, lastT = all[all.length - 1].t;
+  // drop a sparse early tail (up to 3% of messages) that is cut off by a pause of 8+ weeks
+  let from = 0;
+  const cut = Math.floor(all.length * 0.03);
+  for (let i = 0; i < Math.min(cut, all.length - 1); i++) if (all[i + 1].t - all[i].t > 56 * 86400) from = i + 1;
+  const win = all.slice(from);
+  const monthly = lastT - win[0].t > 40 * 7 * 86400;
+  const skipped = monthly ? 0 : from;
+  const bk = new Map();
+  let prev = null;
+  for (const m of monthly ? all : win) {
+    const x = new Date(m.t * 1000); let k, label;
+    if (monthly) { k = x.getFullYear() * 100 + x.getMonth(); }
+    else { const mon = new Date(x.getFullYear(), x.getMonth(), x.getDate() - ((x.getDay() + 6) % 7)); k = mon.getTime(); }
+    if (!bk.has(k)) bk.set(k, {k, me: 0, th: 0, my: [], tr: [], days: new Set()});
+    const b = bk.get(k);
+    m.o ? b.me++ : b.th++; b.days.add(dkey(m.t));
+    if (prev && m.t - prev.t <= GAP && m.o !== prev.o) (m.o ? b.my : b.tr).push(m.t - prev.t);
+    prev = m;
+  }
+  // fill empty buckets
+  const keys = [...bk.keys()].sort((a, b) => a - b);
+  const out = [];
+  if (keys.length) {
+    if (monthly) {
+      for (let k = keys[0]; k <= keys[keys.length - 1]; k = (k % 100 === 11) ? (Math.floor(k / 100) + 1) * 100 : k + 1)
+        out.push(bk.get(k) || {k, me: 0, th: 0, my: [], tr: [], days: new Set()});
+    } else {
+      for (let d = new Date(keys[0]); d.getTime() <= keys[keys.length - 1]; d.setDate(d.getDate() + 7)) {
+        const k = d.getTime(); out.push(bk.get(k) || {k, me: 0, th: 0, my: [], tr: [], days: new Set()});
+      }
+    }
+  }
+  const lastFew = c.msgs.slice(-12).map(m => ({o: m.o, t: m.t}));
+  return {
+    id, name: c.name, total: c.msgs.length, first: c.msgs[0].t, last: c.msgs[c.msgs.length - 1].t,
+    monthly, skipped, winFrom: (monthly ? all : win)[0].t, k: metrics([c]), b: base.length ? metrics(base) : null, baseN: base.length,
+    buckets: out.map(b => ({k: b.k, me: b.me, th: b.th, days: b.days.size, my: median(b.my), tr: median(b.tr)})),
+    lastFew
+  };
+}
+</script>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const nf = new Intl.NumberFormat("ru-RU");
+const N = n => nf.format(Math.round(n));
+const P = (x, d = 0) => x == null ? "—" : (x * 100).toFixed(d).replace(".", ",") + "%";
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const D = t => new Date(t * 1000).toLocaleDateString("ru-RU");
+const MONN = ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
+const MON = ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
+const DM = t => { const x = new Date(t * 1000); return x.getDate() + " " + MON[x.getMonth()] + " " + x.getFullYear(); };
+const fromDnum = n => { const x = new Date(n * 864e5); return x.getUTCDate() + " " + MON[x.getUTCMonth()] + " " + x.getUTCFullYear(); };
+const fromKey = k => { const y = Math.floor(k / 10000), m = Math.floor(k / 100) % 100 - 1, d = k % 100; return d + " " + MON[m] + " " + y; };
+function dur(s){
+  if (s == null) return "—";
+  if (s < 60) return Math.round(s) + " с";
+  if (s < 3600) { const m = s / 60; return (m < 10 ? m.toFixed(1).replace(".", ",") : Math.round(m)) + " мин"; }
+  const h = s / 3600; return (h < 10 ? h.toFixed(1).replace(".", ",") : Math.round(h)) + " ч";
+}
+function plural(n, a, b, c){ n = Math.abs(n) % 100; const n1 = n % 10; if (n > 10 && n < 20) return c; if (n1 > 1 && n1 < 5) return b; if (n1 === 1) return a; return c; }
+
+const workerUrl = URL.createObjectURL(new Blob([$("#worker-src").textContent], {type: "text/javascript"}));
+let W = null, S = null, groups = false, showAll = false, myName = null, curChat = null;
+
+function view(v){ for (const id of ["v-intro", "v-load", "v-res"]) $("#" + id).hidden = id !== v; window.scrollTo(0, 0); }
+function fail(text){
+  view("v-intro"); const e = $("#err"); e.textContent = text; e.hidden = false;
+}
+function toast(t){ const el = $("#toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove("on"), 2200); }
+
+function start(file){
+  if (!file) return;
+  if (!/\.json(\.gz)?$/i.test(file.name)) return fail("Это не тот файл. Нужен result.json; если в папке экспорта только export_results.html, экспорт был в формате HTML.");
+  $("#err").hidden = true;
+  if (W) W.terminate();
+  W = new Worker(workerUrl);
+  W.onmessage = onW;
+  W.onerror = e => fail("Браузеру не хватило памяти или файл повреждён. Попробуй экспорт без групп и каналов.");
+  view("v-load"); $("#who").hidden = true; $("#load-bar").hidden = false;
+  W.postMessage({cmd: "load", file});
+}
+
+function onW(e){
+  const d = e.data;
+  if (d.cmd === "progress") { $("#load-title").textContent = d.title; $("#load-text").textContent = d.text; }
+  else if (d.cmd === "error") fail(d.text);
+  else if (d.cmd === "askme") {
+    $("#load-title").textContent = "Кто из них ты?"; $("#load-text").textContent = ""; $("#load-bar").hidden = true;
+    const ul = $("#who-list"); ul.innerHTML = "";
+    for (const s of d.senders) {
+      const li = document.createElement("li"), b = document.createElement("button");
+      b.type = "button"; b.innerHTML = "<span>" + esc(s.name) + "</span><span>" + N(s.n) + " " + plural(s.n, "сообщение", "сообщения", "сообщений") + "</span>";
+      b.onclick = () => { $("#who").hidden = true; $("#load-bar").hidden = false; $("#load-title").textContent = "Считаю…"; W.postMessage({cmd: "me", me: s.id, name: s.name}); };
+      li.appendChild(b); ul.appendChild(li);
+    }
+    $("#who").hidden = false;
+  }
+  else if (d.cmd === "loaded") {
+    myName = d.name; $("#grp-wrap").hidden = !d.hasGroups;
+    $("#load-title").textContent = "Считаю статистику…"; $("#load-text").textContent = N(d.total) + " " + plural(d.total, "сообщение", "сообщения", "сообщений") + " в файле.";
+    W.postMessage({cmd: "stats", groups});
+  }
+  else if (d.cmd === "stats") {
+    if (d.s.empty) return fail("Нет твоих сообщений в личных чатах.");
+    S = d.s; render(); view("v-res"); observe();
+  }
+  else if (d.cmd === "chat") renderChat(d.c);
+}
+
+/* intro events */
+$("#pick").onclick = () => $("#file").click();
+$("#file").onchange = e => start(e.target.files[0]);
+const drop = $("#drop");
+["dragenter", "dragover"].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); if (ev === "drop" || e.target === document.documentElement) drop.classList.remove("over"); }));
+document.addEventListener("drop", e => { if (!$("#v-intro").hidden && e.dataTransfer.files[0]) start(e.dataTransfer.files[0]); });
+$("#again").onclick = () => { if (W) W.terminate(); W = null; S = null; $("#file").value = ""; view("v-intro"); };
+$("#grp").onchange = e => { groups = e.target.checked; W.postMessage({cmd: "stats", groups}); };
+$("#more").onclick = () => { showAll = !showAll; renderChats(); };
+
+function hbars(el, items, accentIdx){
+  const max = Math.max(...items.map(i => i[1]), 1);
+  el.innerHTML = items.map(([l, n], i) =>
+    `<div class="hrow"><span>${esc(l)}</span><span class="t"><i class="${i === accentIdx ? "a" : ""}" style="width:${(n / max * 100).toFixed(2)}%"></i></span><span class="n">${N(n)}</span></div>`).join("");
+}
+
+function render(){
+  const s = S;
+  $("#r-title").textContent = myName ? myName + " в Telegram" : "Твой Telegram";
+  $("#r-meta").textContent = `С ${DM(s.first)} по ${DM(s.last)} · ${N(s.privCount)} ${plural(s.privCount, "личный чат", "личных чата", "личных чатов")}` + (groups ? ` и ${N(s.chatCount - s.privCount)} групп и ботов` : "");
+  const streakNote = s.live && s.live === s.streak ? "идёт прямо сейчас" : `${fromDnum(s.streakFrom)} – ${fromDnum(s.streakTo)}`;
+  $("#r-big").innerHTML = [
+    ["Ты отправил", N(s.sent), `тебе написали ${N(s.recv)}`],
+    ["В среднем в день", N(s.perDay), `за ${N(s.activeDays)} ${plural(s.activeDays, "активный день", "активных дня", "активных дней")}`],
+    ["Дней подряд без перерыва", N(s.streak), streakNote],
+    ["Рекорд за день", N(s.bestN), fromKey(s.bestDay)]
+  ].map(([a, b, c]) => `<div><dt>${a}</dt><dd>${b}<small>${esc(c)}</small></dd></div>`).join("");
+
+  // hours
+  const max = Math.max(...s.hours);
+  $("#h-time").textContent = s.peakHour >= 22 || s.peakHour <= 3 ? `Чаще всего ты пишешь около ${String(s.peakHour).padStart(2, "0")}:00. Ночью.` : `Чаще всего ты пишешь около ${String(s.peakHour).padStart(2, "0")}:00`;
+  $("#r-hours").setAttribute("aria-label", "Сообщения по часам суток, пик в " + s.peakHour + " часов");
+  $("#r-hours").innerHTML = s.hours.map((n, h) => `<div class="c${h === s.peakHour ? " pk" : ""}${h < 4 ? " l" : h > 19 ? " r" : ""}"><i style="height:${(n / max * 100).toFixed(2)}%;transition-delay:${h * 20}ms"></i><span>${String(h).padStart(2, "0")}:00 · ${N(n)}</span></div>`).join("");
+  const wdn = ["Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье"];
+  const wdMax = s.wd.indexOf(Math.max(...s.wd)), wdMin = s.wd.indexOf(Math.min(...s.wd));
+  $("#r-timefacts").innerHTML = [
+    ["Ночью, с 0 до 6", P(s.night)],
+    ["Самый активный день", wdn[wdMax].toLowerCase()],
+    ["Самый тихий день", wdn[wdMin].toLowerCase()],
+    ["Первое сообщение", D(s.first)]
+  ].map(([a, b]) => `<li><span>${a}</span><span>${b}</span></li>`).join("");
+  const wds = ["пн", "вт", "ср", "чт", "пт", "сб", "вс"];
+  hbars($("#r-wd"), wds.map((n, i) => [n, s.wd[i]]), wdMax);
+  const ym = s.years.reduce((a, b, i, arr) => b[1] > arr[a][1] ? i : a, 0);
+  hbars($("#r-years"), s.years.map(([y, n]) => [String(y), n]), ym);
+
+  renderChats();
+
+  // media
+  const c = s.cnt;
+  const media = [["Текст", c.tx], ["Фото", c.ph], ["Пересылки", c.fw], ["Кружки", c.vn], ["Стикеры", c.st], ["Голосовые", c.vo], ["Гифки", c.gif], ["Видео", c.vid], ["Файлы", c.fl]].filter(x => x[1] > 0);
+  hbars($("#r-media"), media, -1);
+  const tf = [
+    ["Медианная длина", `${N(s.lenMed || 0)} ${plural(s.lenMed || 0, "символ", "символа", "символов")}`],
+    ["Средняя длина", `${N(s.lenAvg)} ${plural(Math.round(s.lenAvg), "символ", "символа", "символов")}`]
+  ];
+  if (s.longest) tf.push(["Самое длинное", `${N(s.longest.len)} символов, ${esc(s.longest.chat)}, ${D(s.longest.t)}`]);
+  if (c.vn || c.vo) tf.push(["Кружков на одно голосовое", c.vo ? (c.vn / c.vo).toFixed(1).replace(".", ",") : "голосовых нет"]);
+  $("#r-textfacts").innerHTML = tf.map(([a, b]) => `<li><span>${a}</span><span>${b}</span></li>`).join("");
+
+  // words
+  $("#r-wsub").textContent = `${N(s.words)} ${plural(s.words, "слово", "слова", "слов")}, из них ${N(s.uniq)} разных. Короткие служебные слова вроде «и», «что», «это» убраны.`;
+  const wmax = s.topWords.length ? s.topWords[0][1] : 1;
+  $("#r-words").innerHTML = s.topWords.map(([w, n]) => {
+    const r = n / wmax, size = r > .75 ? 36 : r > .5 ? 30 : r > .3 ? 24 : r > .18 ? 20 : 16;
+    return `<span style="font-size:${size}px">${esc(w)}<sup>${N(n)}</sup></span>`;
+  }).join("");
+  const every = s.matMsgs ? Math.round(s.texts / s.matMsgs) : 0;
+  $("#r-wf").innerHTML = [
+    ["Мат", N(s.mat), s.mat ? `Примерно в каждом ${every}‑м сообщении. Чаще всего: ${s.topMat.map(([w, n]) => esc(w) + " " + N(n)).join(", ")}.` : "Ни разу. Уважение."],
+    ["Смеёшься", N(s.laugh), `${plural(s.laugh, "сообщение", "сообщения", "сообщений")} с «ахаха», «хахах» и похожим.`],
+    ["Одинокое «?»", N(s.q), s.alo ? `И ещё ${N(s.alo)} раз ты написал просто «ало».` : "Сообщения, в которых нет ничего, кроме вопросительного знака."],
+  ].concat(s.topEmo.length ? [["Любимые эмодзи", s.topEmo.slice(0, 4).map(e => e[0]).join(" "), s.topEmo.map(([e, n]) => e + " " + N(n)).join(" · ")]] : [])
+   .map(([a, b, c]) => `<div><h3>${a}</h3><div class="v">${b}</div><p>${c}</p></div>`).join("");
+  if (s.topEmo.length) $("#r-wf").style.gridTemplateColumns = "";
+
+  // chat picker
+  const sel = $("#chatsel");
+  sel.innerHTML = s.rows.filter(r => r.total >= 20).map(r => `<option value="${esc(r.id)}">${esc(r.name)} · ${N(r.total)}</option>`).join("");
+  $("#s-one").hidden = !sel.options.length;
+  sel.onchange = () => openChat(sel.value, false);
+  if (sel.options.length) openChat(curChat && [...sel.options].some(o => o.value === curChat) ? curChat : sel.options[0].value, false);
+}
+
+function renderChats(){
+  const rows = showAll ? S.rows : S.rows.slice(0, 15);
+  $("#r-chats").innerHTML = rows.map(r => {
+    const sh = r.mine / r.total;
+    return `<tr data-id="${esc(r.id)}">
+      <td class="name" title="${esc(r.name)}"><button type="button" class="rowbtn">${esc(r.name)}</button></td><td>${N(r.total)}</td>
+      <td>${P(sh)}<span class="share hide-sm" aria-hidden="true"><i style="width:${(sh * 100).toFixed(1)}%"></i></span></td>
+      <td>${P(r.starts / r.convs)}</td><td class="hide-sm">${P(r.ends / r.convs)}</td>
+      <td class="hide-sm">${dur(r.myRep)}</td><td class="hide-sm">${dur(r.thRep)}</td>
+      <td class="hide-sm">${MONN[new Date(r.first * 1000).getMonth()]} ${new Date(r.first * 1000).getFullYear()}</td></tr>`;
+  }).join("");
+  $("#more").hidden = S.rows.length <= 15;
+  $("#more").textContent = showAll ? "Свернуть" : `Показать все ${S.rows.length}`;
+  for (const tr of $("#r-chats").rows) {
+    const go = () => openChat(tr.dataset.id, true);
+    tr.onclick = go;
+  }
+}
+
+function openChat(id, scroll){
+  curChat = id;
+  const sel = $("#chatsel");
+  if (![...sel.options].some(o => o.value === id)) {
+    const r = S.rows.find(x => x.id === id);
+    if (r) { const o = new Option(`${r.name} · ${N(r.total)}`, id); sel.add(o); }
+  }
+  sel.value = id;
+  $("#r-one").innerHTML = `<p class="sub" style="margin-top:24px">Считаю…</p>`;
+  W.postMessage({cmd: "chat", id});
+  if (scroll) $("#s-one").scrollIntoView({behavior: "smooth", block: "start"});
+}
+
+function renderChat(c){
+  if (!c) return;
+  const k = c.k, b = c.b;
+  const row = (label, kv, bv, fmt, hi) => {
+    const kk = fmt(kv), bb = b ? fmt(bv) : "—";
+    let cls = "";
+    if (b && kv != null && bv != null && hi) { const r = hi === "t" ? kv / Math.max(bv, 1) : kv / Math.max(bv, 1e-9); if (r > 1.8 || r < 0.55) cls = " class=\"diff\""; }
+    return `<tr><td>${label}</td><td>${bb}</td><td${cls}>${kk}</td></tr>`;
+  };
+  const pc = x => P(x), sym = x => x == null ? "—" : N(x) + " симв.", one = x => x == null ? "—" : x.toFixed(1).replace(".", ",");
+  const grp = t => `<tr class="grp"><td colspan="3">${t}</td></tr>`;
+  const th = `Остальные лички${b ? ` (${c.baseN})` : ""}`;
+  let html = `<table class="cmp"><thead><tr><th scope="col"></th><th scope="col">${th}</th><th scope="col">${esc(c.name)}</th></tr></thead><tbody>`;
+  html += grp("Ритм и ответы")
+    + row("Сообщений в активный день", k.perDay, b && b.perDay, one, "r")
+    + row("Твоя доля сообщений", k.share, b && b.share, pc, "r")
+    + row("Разговор начинаешь ты", k.starts, b && b.starts, pc, "r")
+    + row("Последнее слово за тобой", k.ends, b && b.ends, pc, "r")
+    + row("Сообщений в одном разговоре", k.convLen, b && b.convLen, x => x == null ? "—" : N(x), "r")
+    + row("Твой ответ, медиана", k.myRep, b && b.myRep, dur, "t")
+    + row("Их ответ, медиана", k.thRep, b && b.thRep, dur, "t")
+    + row("Ты отвечаешь быстрее минуты", k.my1, b && b.my1, pc, "r")
+    + row("Они отвечают быстрее минуты", k.th1, b && b.th1, pc, "r")
+    + row("Они отвечают дольше часа", k.thH, b && b.thH, pc, "r")
+    + row("Сообщений подряд за раз: ты", k.burstMe, b && b.burstMe, one, "r")
+    + row("Сообщений подряд за раз: они", k.burstTh, b && b.burstTh, one, "r");
+  for (const [t, key] of [["Как пишешь ты", "me"], ["Как пишут тебе", "them"]]) {
+    const x = k[key], y = b && b[key];
+    html += grp(t)
+      + row("Длина сообщения, медиана", x.len, y && y.len, sym, "r")
+      + row("С вопросом", x.q, y && y.q, pc, "r")
+      + row("Смех", x.laugh, y && y.laugh, v => P(v, 1), "r")
+      + row("Мат", x.mat, y && y.mat, v => P(v, 1), "r")
+      + row("Эмодзи", x.emo, y && y.emo, v => P(v, 1), "r")
+      + row("Ночью, с 0 до 6", x.night, y && y.night, pc, "r")
+      + row("Фото, кружки, стикеры, голосовые", x.media, y && y.media, v => P(v, 1), "r");
+  }
+  html += `</tbody></table>`;
+  if (!b) html += `<p class="sub" style="margin-top:12px">Для сравнения нужно больше переписок, поэтому левая колонка пустая.</p>`;
+  else html += `<p class="sub" style="margin-top:12px">Оранжевым отмечено то, что отличается от твоих остальных переписок почти в два раза и больше.</p>`;
+
+  // dynamics
+  const bk = c.buckets, unit = c.monthly ? "месяцам" : "неделям";
+  if (bk.length > 1) {
+    const mx = Math.max(...bk.map(x => x.me + x.th), 1);
+    const lab = x => c.monthly ? MONN[x.k % 100] + " " + Math.floor(x.k / 100) : (() => { const d = new Date(x.k); return d.getDate() + " " + MON[d.getMonth()]; })();
+    const edge = i => i < bk.length * 0.2 ? " l" : i > bk.length * 0.8 ? " r" : "";
+    html += `<h3 style="font-size:20px;line-height:28px;margin-top:48px">Как менялась переписка по ${unit}</h3>
+      <p class="sub">С ${DM(c.winFrom)} по ${DM(c.last)}.${c.skipped ? ` Раньше было ещё ${N(c.skipped)} ${plural(c.skipped, "сообщение", "сообщения", "сообщений")} с ${DM(c.first)}, на графике их нет, чтобы он не растянулся на пустые месяцы.` : ""}</p>
+      <div class="weeks" role="img" aria-label="Сообщения по ${unit}">` + bk.map((x, i) =>
+        `<div class="c${edge(i)}"><i class="h" style="height:${(x.th / mx * 100).toFixed(2)}%"></i><i style="height:${(x.me / mx * 100).toFixed(2)}%"></i><span>${lab(x)} · ты ${N(x.me)}, собеседник ${N(x.th)}</span></div>`).join("") +
+      `</div><div class="legend"><span><i style="background:var(--ink)"></i>ты</span><span><i style="background:var(--acc-soft)"></i>собеседник</span></div>`;
+    const act = bk.filter(x => x.me + x.th > 0);
+    if (act.length <= 26) {
+      html += `<table class="periods"><thead><tr><th scope="col">${c.monthly ? "Месяц" : "Неделя с"}</th><th scope="col">Ты / собеседник</th><th scope="col" class="hide-sm">Дней с перепиской</th><th scope="col">Твой ответ</th><th scope="col">Их ответ</th></tr></thead><tbody>` +
+        act.map(x => `<tr><td>${lab(x)}</td><td>${N(x.me)} / ${N(x.th)}</td><td class="hide-sm">${N(x.days)}</td><td>${dur(x.my)}</td><td>${dur(x.tr)}</td></tr>`).join("") + `</tbody></table>`;
+    }
+  }
+  const lf = c.lastFew;
+  if (lf.length) {
+    const last = lf[lf.length - 1];
+    let run = 0; for (let i = lf.length - 1; i >= 0 && lf[i].o === last.o; i--) run++;
+    html += `<p class="sub" style="margin-top:24px">Последнее сообщение ${DM(last.t)}, ${last.o ? "твоё" : "собеседника"}${run > 1 ? `, в серии из ${run} подряд` : ""}.</p>`;
+  }
+  $("#r-one").innerHTML = html;
+}
+
+function observe(){
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("shown"); io.unobserve(e.target); } }), {threshold: 0.12});
+  document.querySelectorAll(".reveal").forEach(el => { el.classList.remove("shown"); io.observe(el); });
+}
+
+$("#copy").onclick = async () => {
+  const s = S, top = s.rows[0];
+  const t = [
+    "Мой Telegram в цифрах",
+    `Отправил ${N(s.sent)} ${plural(s.sent, "сообщение", "сообщения", "сообщений")} с ${D(s.first)}`,
+    `В среднем ${N(s.perDay)} в день, рекорд ${N(s.bestN)} за день`,
+    `Серия ${N(s.streak)} ${plural(s.streak, "день", "дня", "дней")} подряд`,
+    `Пик активности около ${String(s.peakHour).padStart(2, "0")}:00, ночью ${P(s.night)}`,
+    top ? `Чаще всего пишу в чат «${top.name}»: ${N(top.total)}` : "",
+    `Мат: ${N(s.mat)} раз`
+  ].filter(Boolean).join("\n");
+  try { await navigator.clipboard.writeText(t); toast("Итог скопирован"); }
+  catch (_) { toast("Не удалось скопировать: браузер запретил доступ к буферу"); }
+};
+</script>
+</body>
+</html>
